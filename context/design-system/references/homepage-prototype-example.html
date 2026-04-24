@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1440" />
+  <title>Dig One — Homepage (Figma)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,400,0,0" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Poppins', sans-serif; background: #e8e8e8; display: flex; justify-content: center; padding: 20px 0; }
+    .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20; }
+    input, textarea, button { font-family: 'Poppins', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-thumb { background: #BABABA; border-radius: 3px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    @keyframes pulse { 0%,100% { opacity: 0.4; } 50% { opacity: 1; } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .ai-input-ph::placeholder { color: #a7a7a7; }
+    .chat-ask-ph::placeholder { color: #a7a7a7; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback, useRef } = React;
+
+    // ─── Design Tokens ───
+    const C = {
+      content: { primary: '#3B3B3B', secondary: '#626262', tertiary: '#A7A7A7', disabled: '#BABABA', invert: '#FFFFFF', accent: '#008855' },
+      bg: { primary: '#FFFFFF', shell: '#FAFAFA', subtle: '#F4F4F4', strong: '#E8E8E8', accent: '#28B681', accentLight: '#E3F4EC', accentStrong: '#008855', hover: 'rgba(59,59,59,0.07)', active: 'rgba(59,59,59,0.10)' },
+      border: { light: '#E8E8E8', mid: '#BABABA', accent: '#28B681' },
+      brand: { dig: '#FF4610', logo: '#26D9A1', strong: '#005832' },
+      status: {
+        draft:      { bg: '#F4F4F4', fg: '#626262' },
+        generating: { bg: '#E3F4EC', fg: '#008855' },
+        live:       { bg: '#E3F4EC', fg: '#008855' },
+        complete:   { bg: '#28B681', fg: '#FFFFFF' },
+        ready:      { bg: '#FFF4D6', fg: '#8B6914' },
+      },
+      tag: { red:'#FBE3EC', orange:'#FFE9CE', blue:'#DEEFF3', green:'#F2FAD6', purple:'#DEDEFF', grey:'#F4F4F4' },
+      tagText: { red:'#764040', orange:'#6C3E09', blue:'#0D4A61', green:'#36420A', purple:'#2A2A78', grey:'#3B3B3B' },
+    };
+    const T = {
+      h1:   { fontWeight: 600, fontSize: '24px', lineHeight: '36px' },
+      h2:   { fontWeight: 600, fontSize: '20px', lineHeight: '30px' },
+      h3:   { fontWeight: 600, fontSize: '17px', lineHeight: '26px' },
+      h4:   { fontWeight: 600, fontSize: '14px', lineHeight: '21px' },
+      body: { fontWeight: 400, fontSize: '14px', lineHeight: '21px' },
+      bodyB:{ fontWeight: 600, fontSize: '14px', lineHeight: '21px' },
+      sm:   { fontWeight: 400, fontSize: '12px', lineHeight: '18px' },
+      smB:  { fontWeight: 600, fontSize: '12px', lineHeight: '18px' },
+      xs:   { fontWeight: 400, fontSize: '10px', lineHeight: '15px' },
+      xsB:  { fontWeight: 600, fontSize: '10px', lineHeight: '15px' },
+    };
+    const R = { xxs: 2, xs: 4, s: 8, m: 10, l: 16, pill: 999 };
+
+    // ─── Primitives ───
+    const Icon = ({ name, size = 16, color, style: s, filled }) => (
+      <span className="material-symbols-outlined" style={{ fontSize: size, color, fontVariationSettings: filled ? "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20" : undefined, ...s }}>{name}</span>
+    );
+
+    const Btn = ({ children, primary, small, icon, style: s, ...p }) => {
+      const [h, setH] = useState(false);
+      return (
+        <button onMouseEnter={() => setH(true)} onMouseLeave={() => setH(false)}
+          style={{ height: small ? 28 : 32, padding: icon ? '0 8px' : '0 12px', display: 'inline-flex', alignItems: 'center', gap: 4, border: primary ? 'none' : `1px solid ${C.border.light}`, background: primary ? (h ? C.bg.accentStrong : C.bg.accent) : (h ? C.bg.hover : '#fff'), color: primary ? '#fff' : C.content.primary, borderRadius: R.xs, cursor: 'pointer', ...T.smB, transition: 'all .15s', ...s }} {...p}>
+          {children}
+        </button>
+      );
+    };
+
+    const StatusBadge = ({ status, label, count }) => {
+      const c = C.status[status] || C.status.draft;
+      return (
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: R.xs, background: c.bg, ...T.xsB, color: c.fg, whiteSpace: 'nowrap' }}>
+          <span style={{ width: 6, height: 6, borderRadius: R.pill, background: c.fg }} />
+          {label}{count && <span style={{ fontWeight: 400 }}> | {count}</span>}
+        </div>
+      );
+    };
+
+    const Tag = ({ label, color = 'grey' }) => (
+      <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: R.xxs, background: C.tag[color] || C.tag.grey, ...T.xs, color: C.tagText[color] || C.tagText.grey, whiteSpace: 'nowrap', maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
+    );
+
+    /** Figma AI flow — infer domain phrases from the user’s goal (Guided Setup sticky) */
+    function inferTopicFromGoal(goal) {
+      const g = (goal || '').toLowerCase();
+      if (/energy|drink|beverage|sparkling|soda|coffee|hydration/.test(g)) {
+        return {
+          claims: 'benefits or claims (e.g. energy, focus, health)',
+          concern: 'energy drinks',
+          domainPhrase: 'energy, focus, and productivity',
+        };
+      }
+      if (/watch|wearable|health tech|smart.?watch/.test(g)) {
+        return {
+          claims: 'benefits or claims that matter to buyers',
+          concern: 'wearables and health features',
+          domainPhrase: 'health tracking and daily habits',
+        };
+      }
+      if (/chocolate|snack|food|pack|flavor|taste/.test(g)) {
+        return {
+          claims: 'benefits or claims on pack',
+          concern: 'the category',
+          domainPhrase: 'taste, occasion, and purchase drivers',
+        };
+      }
+      return {
+        claims: 'benefits or messages you’re testing',
+        concern: 'the space you’re researching',
+        domainPhrase: 'what people care about and how they describe it',
+      };
+    }
+
+    function buildClarifyPrompt() {
+      return "Great! I’d like to understand a bit more about your goals. What matters most for you here?";
+    }
+
+    function buildBusinessQuestionsOutput(goal) {
+      const t = inferTopicFromGoal(goal);
+      return {
+        title: 'Based on your goal, here are the key questions we should answer:',
+        intro: 'Recommended business questions',
+        bullets: [
+          `Which ${t.claims} resonate most?`,
+          `What concerns do people have about ${t.concern}?`,
+          'Which messages feel unclear, unconvincing, or not credible?',
+        ],
+        footer: 'Do these look right, or would you like to adjust anything?',
+      };
+    }
+
+    function buildMethodologyOutput(goal) {
+      const t = inferTopicFromGoal(goal);
+      return {
+        title: 'To answer these questions, I’d recommend a sequenced approach:',
+        steps: [
+          {
+            name: 'Step 1 — Social insights',
+            body: `Understand how people talk about ${t.domainPhrase} — what resonates, what feels overused, and what concerns come up naturally.`,
+          },
+          {
+            name: 'Step 2 — Concept screen survey',
+            body:
+              'Test and rank your messages to identify which ones perform best and which to avoid. This way, your survey is grounded in real signals, not assumptions.',
+          },
+        ],
+        footer: 'Ready to review your research plan?',
+        cta: 'Review research plan',
+      };
+    }
+
+    function buildPlanOutput(goal) {
+      const t = inferTopicFromGoal(goal);
+      const clipped = goal.length > 220 ? goal.slice(0, 217).trim() + '…' : goal;
+      return {
+        title: "Here’s your plan — you can refine anything before we generate.",
+        body: `Goal\n${clipped}\n\nIncludes:\n• Social insights on ${t.domainPhrase}\n• A concept screen survey to test and rank your messages\n\nThis will help you:\n• Identify top-performing messages\n• Understand audience differences\n• Surface concerns and credibility gaps`,
+        reviewNote: "Review the plan on the left and make any edits, then generate when you're ready.",
+      };
+    }
+
+    function buildFollowUpReply(userText) {
+      const t = (userText || '').trim();
+      const short = t.length > 160 ? t.slice(0, 157) + '…' : t;
+      return (
+        `Noted — I’ll keep “${short}” in scope.\n\n` +
+        `Are you optimizing for speed (lean validation) or depth (full evidence for stakeholders)? That changes whether we start with social signals, a survey, or both.`
+      );
+    }
+
+    // ─── TopNav (Figma: Top Nav Bar) ───
+    const TopNav = ({ onAssistant }) => (
+      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 60, background: C.bg.shell, padding: '12px 25px', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div style={{ width: 24, height: 24, borderRadius: R.pill, background: C.brand.dig, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <span style={{ color: '#fff', fontSize: 14, fontWeight: 700 }}>D</span>
+            </div>
+            <span style={{ ...T.bodyB, color: C.content.primary }}>Dig One</span>
+          </div>
+          <button type="button" style={{ width: 32, height: 32, border: 'none', background: 'transparent', borderRadius: R.xs, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="menu_open" size={20} color={C.content.primary} />
+          </button>
+        </div>
+        <div style={{ flex: 1, display: 'flex', justifyContent: 'center', minWidth: 0, padding: '0 16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', width: '100%', maxWidth: 708, height: 36, background: '#fff', border: `1px solid ${C.border.light}`, borderRadius: R.xs, padding: '0 8px', gap: 8 }}>
+            <Icon name="search" size={18} color={C.content.tertiary} />
+            <input placeholder="Search" style={{ border: 'none', outline: 'none', flex: 1, ...T.body, color: C.content.primary, background: 'transparent' }} />
+          </div>
+        </div>
+        <Btn onClick={onAssistant}><Icon name="auto_awesome" size={16} color={C.content.primary} /> Research Assistant</Btn>
+      </header>
+    );
+
+    // ─── Sidebar ───
+    const navItems = [
+      { icon: 'home', label: 'Home' },
+      { icon: 'insert_drive_file', label: 'Projects' },
+      { icon: 'assignment', label: 'Playbooks' },
+      { icon: 'apps', label: 'Applications' },
+    ];
+
+    const Sidebar = ({ active = 'Home', onNav }) => {
+      const [hov, setHov] = useState(null);
+      return (
+        <nav style={{ width: 224, background: C.bg.shell, borderRight: `0.5px solid ${C.border.light}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '8px 0', flexShrink: 0 }}>
+          <div style={{ padding: '0 12px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <button type="button" style={{ width: 200, padding: 8, background: '#fff', borderRadius: R.s, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', textAlign: 'left' }}>
+              <div style={{ width: 160 }}>
+                <div style={{ ...T.xs, color: C.content.secondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Coca Cola North America (NA OU)</div>
+                <div style={{ ...T.smB, color: C.content.primary }}>Confidential</div>
+              </div>
+              <Icon name="arrow_drop_down" color={C.content.secondary} />
+            </button>
+            <Btn primary style={{ width: 200, justifyContent: 'center' }}><Icon name="add" size={16} color="#fff" /> Create <Icon name="expand_more" size={16} color="#fff" /></Btn>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {navItems.map(item => (
+                <div key={item.label} onClick={() => onNav?.(item.label)} onMouseEnter={() => setHov(item.label)} onMouseLeave={() => setHov(null)}
+                  style={{ height: 36, display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px', borderRadius: R.xs, background: active === item.label ? C.bg.hover : hov === item.label ? C.bg.hover : 'transparent', cursor: 'pointer', transition: 'background .15s' }}>
+                  <Icon name={item.icon} size={20} color={active === item.label ? C.content.primary : C.content.secondary} />
+                  <span style={{ ...T.body, color: active === item.label ? C.content.primary : C.content.secondary }}>{item.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div style={{ padding: '0 12px' }}>
+            <div style={{ height: 40, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 8px', borderRadius: R.xs, cursor: 'pointer' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ width: 24, height: 24, borderRadius: R.pill, background: C.content.primary, border: '2px solid #fff', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <span style={{ ...T.sm, color: '#fff' }}>AV</span>
+                </div>
+                <span style={{ ...T.body, color: C.content.primary }}>Settings</span>
+              </div>
+              <Icon name="arrow_right" color={C.content.secondary} />
+            </div>
+          </div>
+        </nav>
+      );
+    };
+
+    // ─── Shell (Figma Homepage frame) ───
+    const Shell = ({ children, activeSide = 'Home', onNav, onAssistant, hideSidebar }) => (
+      <div style={{ width: 1440, height: 1024, display: 'flex', flexDirection: 'column', background: C.bg.shell, overflow: 'hidden' }}>
+        <TopNav onAssistant={onAssistant} />
+        <div style={{ flex: 1, display: 'flex', padding: '0 0 8px 0', gap: 0, overflow: 'hidden' }}>
+          {!hideSidebar && <Sidebar active={activeSide} onNav={onNav} />}
+          <div style={{ flex: 1, background: '#fff', borderRadius: R.l, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            {children}
+          </div>
+        </div>
+      </div>
+    );
+
+    // ─── AI Input ───
+    const suggestions = [
+      'Evaluate a new energy drink concept for students and young professionals',
+      'Understand needs, concerns, and messaging opportunities for an AI meeting assistant',
+      'Explore the health tech market and identify the best research approach for a new smartwatch',
+      'Turn a business question into a complete research plan',
+    ];
+
+    const AIInput = ({ onSubmit }) => {
+      const [value, setValue] = useState('');
+      const [focused, setFocused] = useState(false);
+      const hasText = value.trim().length > 0;
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <h2 style={{ fontWeight: 600, fontSize: 28, lineHeight: '38px', textAlign: 'center', color: C.content.primary, margin: 0 }}>
+            What do you want{' '}
+            <span style={{ color: '#28B681' }}>to dig into?</span>
+          </h2>
+          <div style={{ width: 680, marginTop: 28, background: '#fff', border: `1px solid ${focused ? C.border.accent : C.border.light}`, borderRadius: R.m, padding: 16, display: 'flex', flexDirection: 'column', gap: 8, minHeight: 152, transition: 'border-color .15s', boxSizing: 'border-box' }}>
+            <textarea className="ai-input-ph" value={value} onChange={e => setValue(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => setTimeout(() => setFocused(false), 200)}
+              placeholder="Describe your research goal and AI will recommend the best way to set it up." rows={3}
+              style={{ border: 'none', outline: 'none', resize: 'none', ...T.body, color: C.content.primary, background: 'transparent', width: '100%', minHeight: 80, maxHeight: 190 }} />
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingTop: 4 }}>
+              <button type="button" title="Attach" style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${C.border.light}`, background: '#fff', borderRadius: R.xs, cursor: 'pointer' }}>
+                <Icon name="attach_file" size={16} color={C.content.secondary} />
+              </button>
+              <button type="button" onClick={() => hasText && onSubmit?.(value)}
+                style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: hasText ? C.bg.accent : '#F5F6F8', borderRadius: R.xs, cursor: hasText ? 'pointer' : 'default', transition: 'background .15s' }}>
+                <Icon name="arrow_upward" size={16} color={hasText ? '#fff' : C.content.tertiary} />
+              </button>
+            </div>
+          </div>
+          {focused && (
+            <div style={{ width: 680, background: '#fff', border: `1px solid ${C.border.light}`, borderRadius: R.s, padding: '8px 0', marginTop: 4, boxShadow: '0 5px 16px rgba(0,0,0,0.12)' }}>
+              {suggestions.map((s, i) => (
+                <div key={i} onMouseDown={() => { setValue(s); onSubmit?.(s); }}
+                  style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '8px 16px', cursor: 'pointer', ...T.body, color: C.content.primary }}>
+                  <Icon name="auto_awesome" color={C.content.tertiary} style={{ marginTop: 2, flexShrink: 0 }} />{s}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    // ─── Quick Start (Figma Study Options) ───
+    const quickStartOptions = [
+      { icon: 'graphic_eq', title: 'Social report', desc: 'Explore what people think about your topic.' },
+      { icon: 'assignment', title: 'Survey study', desc: 'Test your idea with your target audience.' },
+      { icon: 'folder', title: 'Multi-method project', desc: 'Run social and survey research together.' },
+    ];
+    const QuickStart = () => {
+      const [hov, setHov] = useState(null);
+      return (
+        <div style={{ padding: '0 32px', display: 'flex', flexDirection: 'column', gap: 32 }}>
+          <h3 style={{ fontWeight: 600, fontSize: 20, lineHeight: '30px', color: C.content.primary, margin: 0 }}>Quick Start</h3>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 32, alignItems: 'flex-start' }}>
+            {quickStartOptions.map((o, i) => (
+              <div key={i} onMouseEnter={() => setHov(i)} onMouseLeave={() => setHov(null)}
+                style={{ flex: '1 1 300px', maxWidth: 365, display: 'flex', alignItems: 'center', gap: 12, padding: 12, borderRadius: R.m, border: `1px solid ${C.border.light}`, background: hov === i ? C.bg.hover : '#fff', cursor: 'pointer', transition: 'background .15s', boxSizing: 'border-box' }}>
+                <div style={{ width: 48, height: 48, borderRadius: R.xs, background: C.bg.subtle, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <Icon name={o.icon} size={20} color={C.content.secondary} />
+                </div>
+                <div>
+                  <div style={{ ...T.bodyB }}>{o.title}</div>
+                  <div style={{ ...T.sm, color: C.content.secondary, marginTop: 2 }}>{o.desc}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    };
+
+    // ─── Recents Table (Figma row content) ───
+    const projects = [
+      { name: 'Dark Chocolate Concept', type: 'Survey', status: 'draft', statusLabel: 'Draft', created: '2 days ago', sub: 'Coca-Cola + Idea Screen + Follow Up questions l...', tags: [{ l: 'RBC', c: 'blue' }, { l: 'RBC Project For Client...', c: 'blue' }, { l: 'Snack Study', c: 'green' }, { l: 'Loooooooong Tag', c: 'orange' }] },
+      { name: 'Beverage Category Social Listening', type: 'Social search', status: 'live', statusLabel: 'Live', statusCount: '120 · 99%', created: '1 day ago', tags: [{ l: 'Default', c: 'grey' }] },
+      { name: 'Public Perception Surrounding the 2025 NFL', type: 'Social search', status: 'live', statusLabel: 'Live', statusCount: '120 · 99%', created: '1 day ago', tags: [{ l: 'Default', c: 'grey' }] },
+      { name: 'Consumer Snacking Habits', type: 'Survey', status: 'complete', statusLabel: 'Complete', statusCount: '300', created: '2 days ago', tags: [{ l: 'Default', c: 'grey' }] },
+    ];
+
+    const RecentsTable = ({ onOpenProject }) => {
+      const [tab, setTab] = useState('reports');
+      const [hovRow, setHovRow] = useState(null);
+      const tabList = ['All', 'Reports', 'Folders'];
+      const colLabel = tab === 'folders' ? 'Folders' : 'Reports';
+      return (
+        <div style={{ padding: '0 32px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <h3 style={{ ...T.h2 }}>Recents</h3>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {tabList.map(t => {
+                const key = t.toLowerCase();
+                const active = tab === key;
+                return (
+                  <button key={key} onClick={() => setTab(key)}
+                    style={{ height: 28, padding: '0 12px', borderRadius: R.xs, border: active ? 'none' : `1px solid ${C.border.light}`, background: active ? C.bg.accentLight : '#fff', color: active ? C.content.accent : C.content.primary, ...T.smB, cursor: 'pointer' }}>
+                    {t}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div>
+            <div style={{ display: 'flex', height: 44, alignItems: 'center', borderBottom: `1px solid ${C.border.light}` }}>
+              <div style={{ flex: '0 0 50%', paddingLeft: 24, ...T.sm, color: C.content.secondary }}>{colLabel}</div>
+              <div style={{ flex: '0 0 14%', ...T.sm, color: C.content.secondary }}>Type</div>
+              <div style={{ flex: '0 0 16%', ...T.sm, color: C.content.secondary }}>Status</div>
+              <div style={{ flex: 1, ...T.sm, color: C.content.secondary }}>Created</div>
+            </div>
+            {projects.map((p, i) => (
+              <div key={i} onClick={() => onOpenProject?.(p)} onMouseEnter={() => setHovRow(i)} onMouseLeave={() => setHovRow(null)}
+                style={{ display: 'flex', minHeight: 72, alignItems: 'center', borderBottom: `1px solid ${C.border.light}`, background: hovRow === i ? C.bg.hover : 'transparent', cursor: 'pointer', transition: 'background .15s' }}>
+                <div style={{ flex: '0 0 50%', display: 'flex', alignItems: 'center', gap: 12, paddingLeft: 24, paddingRight: 16, overflow: 'hidden' }}>
+                  <div style={{ width: 32, height: 32, borderRadius: R.xs, background: 'linear-gradient(135deg, #d4edda, #b8d4c8)', flexShrink: 0 }} />
+                  <div style={{ overflow: 'hidden' }}>
+                    <div style={{ ...T.body, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
+                    {p.sub && <div style={{ ...T.xs, color: C.content.secondary, marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}><Icon name="description" size={12} color={C.content.tertiary} />{p.sub}</div>}
+                    {p.tags && <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>{p.tags.map((t, j) => <Tag key={j} label={t.l} color={t.c} />)}</div>}
+                  </div>
+                </div>
+                <div style={{ flex: '0 0 14%', ...T.sm, color: C.content.primary }}>{p.type}</div>
+                <div style={{ flex: '0 0 16%' }}><StatusBadge status={p.status} label={p.statusLabel} count={p.statusCount} /></div>
+                <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: 12 }}>
+                  <span style={{ ...T.sm, color: C.content.primary }}>{p.created}</span>
+                  <button style={{ width: 28, height: 28, border: 'none', background: 'transparent', borderRadius: R.xs, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name="more_vert" size={16} color={C.content.secondary} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 4 }}>
+            <Btn>View all projects</Btn>
+          </div>
+        </div>
+      );
+    };
+
+    // ─── Homepage Screen ───
+    const HomeScreen = ({ onSubmit, onOpenProject, onResearchAssistant }) => (
+      <Shell activeSide="Home" onNav={() => {}} onAssistant={onResearchAssistant}>
+        <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '60px 20px 40px', minHeight: 320, overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', inset: 0, opacity: 0.04, backgroundImage: `linear-gradient(${C.bg.accent} 1px, transparent 1px), linear-gradient(90deg, ${C.bg.accent} 1px, transparent 1px)`, backgroundSize: '39px 39px', pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 200, background: 'linear-gradient(to bottom, transparent, #fff)', pointerEvents: 'none' }} />
+          <div style={{ position: 'relative', zIndex: 1 }}><AIInput onSubmit={onSubmit} /></div>
+        </div>
+        <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 32, paddingBottom: 32 }}>
+          <QuickStart />
+          <RecentsTable onOpenProject={onOpenProject} />
+        </div>
+      </Shell>
+    );
+
+    // ═══════════════════════════════════════════
+    // AI ASSISTANT FLOW — Research Assistant Chat
+    // ═══════════════════════════════════════════
+
+    /** User bubble — Figma Chat blocks: bg #FAFAFA, radius 10px, body 14px */
+    const ChatBubbleUser = ({ text, narrow }) => (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', paddingLeft: 32, width: '100%' }}>
+        <div
+          style={{
+            background: C.bg.shell,
+            padding: '8px 12px',
+            borderRadius: 10,
+            ...T.body,
+            color: narrow ? C.content.primary : C.content.secondary,
+            textAlign: narrow ? 'center' : 'left',
+            maxWidth: narrow ? 'none' : '100%',
+            width: narrow ? 'auto' : '100%',
+          }}
+        >
+          {text}
+        </div>
+      </div>
+    );
+
+    const ChatBubbleAI = ({ children }) => (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', paddingRight: 32, width: '100%' }}>
+        <div style={{ ...T.body, color: C.content.primary, lineHeight: '21px', width: '100%' }}>{children}</div>
+      </div>
+    );
+
+    const TypingDots = () => (
+      <div style={{ display: 'flex', gap: 4, padding: '8px 0', alignItems: 'center' }}>
+        {[0, 1, 2].map((i) => (
+          <div key={i} style={{ width: 6, height: 6, borderRadius: 99, background: C.content.tertiary, animation: `pulse 1.2s ease-in-out ${i * 0.15}s infinite` }} />
+        ))}
+      </div>
+    );
+
+    const ChatComposer = ({ value, onChange, onSend }) => {
+      const canSend = value.trim().length > 0;
+      return (
+        <div style={{ background: '#fff', padding: 12, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
+          <div
+            style={{
+              width: '100%',
+              border: `1px solid ${C.border.light}`,
+              borderRadius: R.l,
+              padding: '16px 12px 12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16,
+              background: '#fff',
+              boxSizing: 'border-box',
+            }}
+          >
+            <textarea
+              rows={2}
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  if (canSend) onSend();
+                }
+              }}
+              placeholder="Ask anything"
+              className="chat-ask-ph"
+              style={{ border: 'none', outline: 'none', resize: 'none', ...T.body, color: C.content.primary, background: 'transparent', width: '100%', padding: '0 4px' }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', width: '100%' }}>
+              <button
+                type="button"
+                onClick={() => canSend && onSend()}
+                style={{
+                  width: 32,
+                  height: 32,
+                  border: 'none',
+                  background: canSend ? C.bg.accent : '#F5F6F8',
+                  borderRadius: R.xs,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: canSend ? 'pointer' : 'default',
+                }}
+              >
+                <Icon name="arrow_upward" size={16} color={canSend ? '#fff' : C.content.tertiary} />
+              </button>
+            </div>
+          </div>
+          <p style={{ ...T.xs, fontSize: 10, lineHeight: '15px', color: C.content.tertiary, textAlign: 'center', margin: 0 }}>
+            AI can make mistakes, double check all responses
+          </p>
+        </div>
+      );
+    };
+
+    /** Renders assistant text with simple newline → paragraph breaks */
+    const AssistantBody = ({ text }) => (
+      <div style={{ whiteSpace: 'pre-wrap', ...T.body, color: C.content.primary, lineHeight: '21px', width: '100%' }}>
+        {text}
+      </div>
+    );
+
+    /** Figma “Chat output” — structured assistant blocks (not plain bubbles) */
+    const AssistantChatOutput = ({ variant, goal, onReviewPlan, onGenerate }) => {
+      if (variant === 'questions') {
+        const o = buildBusinessQuestionsOutput(goal);
+        return (
+          <div style={{ width: '100%', paddingRight: 32 }}>
+            <p style={{ ...T.bodyB, color: C.content.primary, marginBottom: 12 }}>{o.title}</p>
+            <p style={{ ...T.smB, color: C.content.secondary, marginBottom: 8 }}>{o.intro}</p>
+            <ul style={{ margin: '0 0 16px', paddingLeft: 20, ...T.body, color: C.content.primary, lineHeight: '21px' }}>
+              {o.bullets.map((line, i) => (
+                <li key={i} style={{ marginBottom: 6 }}>
+                  {line}
+                </li>
+              ))}
+            </ul>
+            <p style={{ ...T.body, color: C.content.primary, lineHeight: '21px' }}>{o.footer}</p>
+          </div>
+        );
+      }
+      if (variant === 'methodology') {
+        const o = buildMethodologyOutput(goal);
+        return (
+          <div style={{ width: '100%', paddingRight: 32 }}>
+            <p style={{ ...T.bodyB, color: C.content.primary, marginBottom: 12 }}>{o.title}</p>
+            {o.steps.map((s, i) => (
+              <p key={i} style={{ ...T.body, color: C.content.primary, lineHeight: '21px', marginBottom: 12 }}>
+                <span style={{ fontWeight: 600 }}>{s.name}</span>
+                <br />
+                {s.body}
+              </p>
+            ))}
+            <p style={{ ...T.body, color: C.content.primary, marginTop: 8, marginBottom: 12 }}>{o.footer}</p>
+            <button
+              type="button"
+              onClick={onReviewPlan}
+              style={{
+                padding: '6px 14px',
+                border: 'none',
+                borderRadius: R.xs,
+                background: C.bg.accent,
+                color: '#fff',
+                ...T.smB,
+                cursor: 'pointer',
+              }}
+            >
+              {o.cta}
+            </button>
+          </div>
+        );
+      }
+      if (variant === 'plan') {
+        const o = buildPlanOutput(goal);
+        return (
+          <div style={{ width: '100%', paddingRight: 32 }}>
+            <p style={{ ...T.bodyB, color: C.content.primary, marginBottom: 12 }}>{o.title}</p>
+            <div style={{ whiteSpace: 'pre-wrap', ...T.body, color: C.content.primary, lineHeight: '21px', marginBottom: 12 }}>{o.body}</div>
+            <p style={{ ...T.body, color: C.content.primary, lineHeight: '21px', marginBottom: 16 }}>{o.reviewNote}</p>
+            <div style={{ display: 'flex', alignItems: 'stretch', gap: 0 }}>
+              <button
+                type="button"
+                onClick={onGenerate}
+                style={{
+                  padding: '6px 14px',
+                  border: 'none',
+                  borderRadius: `${R.xs}px 0 0 ${R.xs}px`,
+                  background: C.bg.accent,
+                  color: '#fff',
+                  ...T.smB,
+                  cursor: 'pointer',
+                }}
+              >
+                Generate
+              </button>
+              <button
+                type="button"
+                onClick={onGenerate}
+                style={{
+                  width: 32,
+                  border: `1px solid ${C.bg.accentStrong}`,
+                  borderLeft: 'none',
+                  borderRadius: `0 ${R.xs}px ${R.xs}px 0`,
+                  background: C.bg.accent,
+                  color: '#fff',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                aria-label="Generate options"
+              >
+                <Icon name="expand_more" size={18} color="#fff" />
+              </button>
+            </div>
+          </div>
+        );
+      }
+      return null;
+    };
+
+    const ClarifyQuickReplies = ({ onPick }) => {
+      const chips = ['Speed to learn', 'Claims & credibility', 'Audience fit'];
+      return (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12, paddingLeft: 0, width: '100%', paddingRight: 32 }}>
+          {chips.map((label) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => onPick(label)}
+              style={{
+                padding: '6px 12px',
+                borderRadius: R.xs,
+                border: `1px solid ${C.border.light}`,
+                background: '#fff',
+                ...T.sm,
+                color: C.content.primary,
+                cursor: 'pointer',
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      );
+    };
+
+    // ─── Research Assistant — reactive thread (demo) ───
+    const ReactiveResearchPanel = ({ messages, isTyping, onSendFollowUp, onClose, composerValue, setComposerValue, onChipPick, onReviewPlan, onGenerate }) => (
+      <div
+        style={{
+          width: 400,
+          borderLeft: `1px solid ${C.border.light}`,
+          background: '#fff',
+          borderRadius: '0 10px 10px 0',
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          flexShrink: 0,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '8px 12px',
+            flexShrink: 0,
+            background: '#fff',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '0 4px', maxWidth: 179 }}>
+            <Icon name="auto_awesome" size={16} color={C.content.primary} />
+            <span style={{ ...T.bodyB, fontWeight: 600, fontSize: 14, lineHeight: '21px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              Research Assistant
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button type="button" style={{ width: 32, height: 32, border: 'none', background: 'transparent', borderRadius: R.xs, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="more_horiz" size={16} color={C.content.secondary} />
+            </button>
+            <button type="button" onClick={onClose} style={{ width: 32, height: 32, border: 'none', background: 'transparent', borderRadius: R.xs, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="close" size={16} color={C.content.secondary} />
+            </button>
+          </div>
+        </div>
+        <div
+          style={{
+            flex: 1,
+            overflowY: 'auto',
+            padding: '0 16px 16px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 32,
+            minHeight: 0,
+          }}
+        >
+          {messages.map((m, idx) => {
+            if (m.role === 'user') {
+              return <ChatBubbleUser key={idx} text={m.text} narrow={m.text.length < 80} />;
+            }
+            if (m.type === 'output') {
+              return (
+                <ChatBubbleAI key={idx}>
+                  <AssistantChatOutput variant={m.variant} goal={m.goal} onReviewPlan={onReviewPlan} onGenerate={onGenerate} />
+                </ChatBubbleAI>
+              );
+            }
+            return (
+              <ChatBubbleAI key={idx}>
+                <AssistantBody text={m.text} />
+                {m.showChips ? <ClarifyQuickReplies onPick={(label) => onChipPick?.(label)} /> : null}
+              </ChatBubbleAI>
+            );
+          })}
+          {isTyping && (
+            <ChatBubbleAI>
+              <TypingDots />
+            </ChatBubbleAI>
+          )}
+        </div>
+        <ChatComposer value={composerValue} onChange={setComposerValue} onSend={onSendFollowUp} />
+      </div>
+    );
+
+    // ─── Workspace Left Panel (context form) ───
+    const ContextField = ({ label, children }) => (
+      <div style={{ padding: '16px 20px', borderBottom: `1px solid ${C.border.light}` }}>
+        <div style={{ ...T.bodyB, marginBottom: 6 }}>{label}</div>
+        <div style={{ ...T.body, color: C.content.secondary }}>{children}</div>
+      </div>
+    );
+
+    const WorkspaceContent = ({ researchGoal, onBack, workspaceStep, onSelectStep, previewUnlocked, onGenerate }) => {
+      const goal = (researchGoal || '').trim();
+      const planPreview = goal ? buildPlanOutput(goal) : null;
+      return (
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 0', borderBottom: `1px solid ${C.border.light}`, position: 'relative' }}>
+            <button type="button" onClick={onBack} style={{ width: 28, height: 28, border: 'none', background: 'transparent', borderRadius: R.xs, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'absolute', left: 24 }}>
+              <Icon name="arrow_back" size={20} color={C.content.primary} />
+            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => onSelectStep(1)}
+                style={{ display: 'flex', alignItems: 'center', gap: 8, border: 'none', background: 'transparent', cursor: 'pointer', padding: '4px 8px', borderRadius: R.xs }}
+              >
+                <div
+                  style={{
+                    width: 20,
+                    height: 20,
+                    borderRadius: R.pill,
+                    background: workspaceStep === 1 ? C.bg.accent : C.bg.subtle,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <span style={{ ...T.xsB, color: workspaceStep === 1 ? '#fff' : C.content.secondary }}>1</span>
+                </div>
+                <span style={{ ...T.smB, color: workspaceStep === 1 ? C.content.primary : C.content.secondary }}>Context</span>
+              </button>
+              <div style={{ width: 32, height: 1, background: C.border.light }} />
+              <button
+                type="button"
+                onClick={() => previewUnlocked && onSelectStep(2)}
+                disabled={!previewUnlocked}
+                title={previewUnlocked ? 'Preview research plan' : 'Complete the assistant flow to unlock Preview'}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  border: 'none',
+                  background: 'transparent',
+                  cursor: previewUnlocked ? 'pointer' : 'not-allowed',
+                  padding: '4px 8px',
+                  borderRadius: R.xs,
+                  opacity: previewUnlocked ? 1 : 0.5,
+                }}
+              >
+                <div
+                  style={{
+                    width: 20,
+                    height: 20,
+                    borderRadius: R.pill,
+                    background: workspaceStep === 2 ? C.bg.accent : C.bg.subtle,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <span style={{ ...T.xsB, color: workspaceStep === 2 ? '#fff' : C.content.secondary }}>2</span>
+                </div>
+                <span style={{ ...T.smB, color: workspaceStep === 2 ? C.content.primary : C.content.secondary }}>Preview</span>
+              </button>
+            </div>
+          </div>
+          <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '48px 80px' }}>
+            <div style={{ width: '100%', maxWidth: 620 }}>
+              {workspaceStep === 1 ? (
+                <>
+                  <div style={{ ...T.sm, color: C.content.tertiary, marginBottom: 4 }}>Setup 1 of 2</div>
+                  <h2 style={{ ...T.h2, marginBottom: 24 }}>Define research context</h2>
+                  <div style={{ border: `1px solid ${C.border.light}`, borderRadius: R.s, overflow: 'hidden' }}>
+                    <ContextField label="Research goal (from your prompt)">
+                      {goal ? researchGoal : '— Enter a goal on the home page, or use the assistant chat.'}
+                    </ContextField>
+                    <ContextField label="Industry">
+                      Add in chat if relevant — e.g. beverage, health tech, retail.
+                    </ContextField>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div style={{ ...T.sm, color: C.content.tertiary, marginBottom: 4 }}>Setup 2 of 2</div>
+                  <h2 style={{ ...T.h2, marginBottom: 24 }}>Preview research plan</h2>
+                  <div style={{ border: `1px solid ${C.border.light}`, borderRadius: R.s, overflow: 'hidden', padding: '20px 20px 24px' }}>
+                    {planPreview ? (
+                      <>
+                        <p style={{ ...T.bodyB, color: C.content.primary, marginBottom: 12 }}>{planPreview.title}</p>
+                        <div style={{ whiteSpace: 'pre-wrap', ...T.body, color: C.content.secondary, lineHeight: '21px', marginBottom: 16 }}>{planPreview.body}</div>
+                        <p style={{ ...T.body, color: C.content.primary, lineHeight: '21px', marginBottom: 20 }}>{planPreview.reviewNote}</p>
+                        <div style={{ display: 'flex', alignItems: 'stretch', gap: 0 }}>
+                          <button
+                            type="button"
+                            onClick={onGenerate}
+                            style={{
+                              padding: '8px 16px',
+                              border: 'none',
+                              borderRadius: `${R.xs}px 0 0 ${R.xs}px`,
+                              background: C.bg.accent,
+                              color: '#fff',
+                              ...T.smB,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Generate
+                          </button>
+                          <button
+                            type="button"
+                            onClick={onGenerate}
+                            style={{
+                              width: 36,
+                              border: `1px solid ${C.bg.accentStrong}`,
+                              borderLeft: 'none',
+                              borderRadius: `0 ${R.xs}px ${R.xs}px 0`,
+                              background: C.bg.accent,
+                              color: '#fff',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                            aria-label="Generate options"
+                          >
+                            <Icon name="expand_more" size={18} color="#fff" />
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <p style={{ ...T.body, color: C.content.secondary }}>Add a research goal in Context to see your plan preview.</p>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // ─── Session: workspace + Figma “AI flow” guided assistant ───
+    const ResearchSessionScreen = ({ researchGoal, onBack, onGenerate }) => {
+      const [messages, setMessages] = useState([]);
+      const [isTyping, setIsTyping] = useState(false);
+      const [composer, setComposer] = useState('');
+      const [phase, setPhase] = useState(0);
+      const [sessionGoal, setSessionGoal] = useState(() => (researchGoal || '').trim());
+      const [workspaceStep, setWorkspaceStep] = useState(1);
+      const phaseRef = useRef(0);
+
+      useEffect(() => {
+        phaseRef.current = phase;
+      }, [phase]);
+
+      useEffect(() => {
+        if (phase >= 4) setWorkspaceStep(2);
+      }, [phase]);
+
+      useEffect(() => {
+        const goal = (researchGoal || '').trim();
+        if (!goal) {
+          setSessionGoal('');
+          setPhase(0);
+          setWorkspaceStep(1);
+          setMessages([
+            {
+              role: 'assistant',
+              text:
+                'You’re in the Research Assistant. Go back to the home page to enter your goal in the main prompt, or describe your research goal in the box below.',
+            },
+          ]);
+          return;
+        }
+        setSessionGoal(goal);
+        setPhase(1);
+        setWorkspaceStep(1);
+        setMessages([{ role: 'user', text: goal }]);
+        setIsTyping(true);
+        const t = setTimeout(() => {
+          setMessages((prev) => [
+            ...prev,
+            { role: 'assistant', text: buildClarifyPrompt(), showChips: true },
+          ]);
+          setIsTyping(false);
+        }, 850);
+        return () => clearTimeout(t);
+      }, [researchGoal]);
+
+      const appendQuestions = useCallback((g) => {
+        setMessages((prev) => [...prev, { role: 'assistant', type: 'output', variant: 'questions', goal: g }]);
+        setIsTyping(false);
+        setPhase(2);
+      }, []);
+
+      const appendMethodology = useCallback((g) => {
+        setMessages((prev) => [...prev, { role: 'assistant', type: 'output', variant: 'methodology', goal: g }]);
+        setIsTyping(false);
+        setPhase(3);
+      }, []);
+
+      const appendPlan = useCallback((g) => {
+        setMessages((prev) => [...prev, { role: 'assistant', type: 'output', variant: 'plan', goal: g }]);
+        setIsTyping(false);
+        setPhase(4);
+      }, []);
+
+      const sendFollowUp = useCallback(
+        (forcedText) => {
+          const raw = forcedText !== undefined && forcedText !== null ? forcedText : composer;
+          const t = String(raw).trim();
+          if (!t) return;
+          setComposer('');
+          const g = sessionGoal.trim();
+          const p = phaseRef.current;
+
+          if (!g && p === 0) {
+            setSessionGoal(t);
+            setMessages((prev) => [...prev, { role: 'user', text: t }]);
+            setIsTyping(true);
+            setTimeout(() => {
+              setMessages((prev) => [
+                ...prev,
+                { role: 'assistant', text: buildClarifyPrompt(), showChips: true },
+              ]);
+              setIsTyping(false);
+              setPhase(1);
+            }, 800);
+            return;
+          }
+
+          if (p === 1) {
+            const goalStr = sessionGoal.trim() || t;
+            setMessages((prev) => [...prev, { role: 'user', text: t }]);
+            setIsTyping(true);
+            setTimeout(() => appendQuestions(goalStr), 900);
+            return;
+          }
+
+          if (p === 2) {
+            const goalStr = sessionGoal.trim();
+            setMessages((prev) => [...prev, { role: 'user', text: t }]);
+            setIsTyping(true);
+            setTimeout(() => appendMethodology(goalStr), 900);
+            return;
+          }
+
+          if (p === 3) {
+            const goalStr = sessionGoal.trim();
+            setMessages((prev) => [...prev, { role: 'user', text: t }]);
+            setIsTyping(true);
+            setTimeout(() => appendPlan(goalStr), 900);
+            return;
+          }
+
+          setMessages((prev) => [...prev, { role: 'user', text: t }]);
+          setIsTyping(true);
+          setTimeout(() => {
+            setMessages((prev) => [...prev, { role: 'assistant', text: buildFollowUpReply(t) }]);
+            setIsTyping(false);
+          }, 650);
+        },
+        [composer, sessionGoal, appendQuestions, appendMethodology, appendPlan]
+      );
+
+      const handleReviewPlan = useCallback(() => {
+        if (phaseRef.current !== 3) return;
+        const g = sessionGoal.trim();
+        setMessages((prev) => [...prev, { role: 'user', text: 'Yes — let’s review the plan.' }]);
+        setIsTyping(true);
+        setTimeout(() => appendPlan(g), 900);
+      }, [sessionGoal, appendPlan]);
+
+      return (
+        <Shell hideSidebar>
+          <div style={{ flex: 1, display: 'flex', overflow: 'hidden', position: 'relative' }}>
+            <WorkspaceContent
+              researchGoal={sessionGoal}
+              onBack={onBack}
+              workspaceStep={workspaceStep}
+              onSelectStep={setWorkspaceStep}
+              previewUnlocked={phase >= 4}
+              onGenerate={onGenerate}
+            />
+            <ReactiveResearchPanel
+              messages={messages}
+              isTyping={isTyping}
+              composerValue={composer}
+              setComposerValue={setComposer}
+              onSendFollowUp={() => sendFollowUp()}
+              onChipPick={(label) => sendFollowUp(label)}
+              onReviewPlan={handleReviewPlan}
+              onGenerate={onGenerate}
+              onClose={onBack}
+            />
+          </div>
+        </Shell>
+      );
+    };
+
+    // ─── Generation Loading Screen ───
+    const GeneratingScreen = ({ onDone }) => {
+      useEffect(() => {
+        const t = setTimeout(() => onDone?.(), 3000);
+        return () => clearTimeout(t);
+      }, [onDone]);
+      return (
+        <Shell hideSidebar>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <div style={{ width: 8, height: 8, borderRadius: R.pill, background: '#F5B0C2', animation: 'pulse 1.4s ease-in-out infinite' }} />
+              <Icon name="auto_awesome" size={20} color="#F5B0C2" style={{ animation: 'pulse 1.4s ease-in-out 0.2s infinite' }} />
+              <div style={{ width: 8, height: 8, borderRadius: R.pill, background: '#F5B0C2', animation: 'pulse 1.4s ease-in-out 0.4s infinite' }} />
+            </div>
+            <h2 style={{ ...T.h2, color: C.content.primary }}>AI is creating your study</h2>
+            <p style={{ ...T.body, color: C.content.secondary }}>The process may take up to one minute</p>
+          </div>
+        </Shell>
+      );
+    };
+
+    // ─── Project Folder Screen ───
+    const reportCards = [
+      { title: 'Exciting New Discoveries in Dark Chocolate Flavors: Insights and Recommend...', status: 'generating', statusLabel: 'Generating', tag: 'Cookie runner', time: '5 minutes ago' },
+      { title: 'Exciting New Discoveries in Dark Chocolate Flavors: Insights and Recommend...', status: 'generating', statusLabel: 'Generating', tag: 'Cookie runner', time: '5 minutes ago' },
+      { title: 'Exciting New Discoveries in Dark Chocolate Flavors: Insights and Recommend...', status: 'generating', statusLabel: 'Generating', tag: 'Cookie runner', time: '5 minutes ago' },
+      { title: 'Delving into the World of Unique Dark Chocolate Varieties: An In-Depth Tas...', status: 'ready', statusLabel: 'Ready for review', tag: 'Cookie runner', time: '1 day ago' },
+    ];
+
+    const ProjectFolderScreen = ({ onBack, onOpenReport }) => (
+      <Shell hideSidebar>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          {/* Project header */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 24px', borderBottom: `1px solid ${C.border.light}` }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div style={{ width: 28, height: 28, borderRadius: R.pill, background: 'linear-gradient(135deg, #d4edda, #b8d4c8)' }} />
+              <span style={{ ...T.bodyB }}>Project Folder</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ display: 'flex', borderRadius: R.xs, overflow: 'hidden', border: `1px solid ${C.border.light}` }}>
+                <button style={{ padding: '4px 14px', border: 'none', background: C.bg.accentLight, ...T.smB, color: C.content.accent, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <Icon name="check_circle" size={14} color={C.content.accent} filled /> Your Reports
+                </button>
+                <button style={{ padding: '4px 14px', border: 'none', borderLeft: `1px solid ${C.border.light}`, background: '#fff', ...T.sm, color: C.content.secondary, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <Icon name="radio_button_unchecked" size={14} color={C.content.secondary} /> Storyteller
+                </button>
+              </div>
+              <Btn><Icon name="add" size={14} /> New Report <Icon name="arrow_drop_down" size={14} /></Btn>
+              <Btn primary style={{ borderRadius: R.xs }}>Share</Btn>
+            </div>
+          </div>
+          {/* Cards */}
+          <div style={{ flex: 1, overflowY: 'auto', padding: 24, display: 'flex', flexWrap: 'wrap', gap: 20, alignContent: 'flex-start' }}>
+            {reportCards.map((card, i) => {
+              const [h, setH] = useState(false);
+              return (
+                <div key={i} onClick={() => onOpenReport?.()} onMouseEnter={() => setH(true)} onMouseLeave={() => setH(false)}
+                  style={{ width: 220, borderRadius: R.m, border: `1px solid ${C.border.light}`, background: h ? C.bg.hover : '#fff', cursor: 'pointer', overflow: 'hidden', transition: 'background .15s' }}>
+                  <div style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <StatusBadge status={card.status} label={card.statusLabel} />
+                    <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                      <div style={{ width: 28, height: 28, borderRadius: R.xs, background: C.bg.subtle, flexShrink: 0 }} />
+                      <div style={{ ...T.sm, color: C.content.primary, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{card.title}</div>
+                    </div>
+                  </div>
+                  <div style={{ padding: '8px 14px', borderTop: `1px solid ${C.border.light}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <div>
+                      <Tag label={card.tag} color="green" />
+                      <div style={{ ...T.xs, color: C.content.secondary, marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <Icon name="schedule" size={12} color={C.content.tertiary} /> {card.time}
+                      </div>
+                    </div>
+                    <button style={{ width: 24, height: 24, border: 'none', background: 'transparent', borderRadius: R.xs, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name="more_vert" size={16} color={C.content.secondary} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </Shell>
+    );
+
+    // ─── Report Workspace (Survey results) Screen ───
+    const sideNavItems = [
+      { icon: 'menu', num: null },
+      { icon: 'calendar_today', num: null },
+      { icon: 'check_box', num: null },
+      { icon: 'tune', num: '1' },
+      { icon: 'grid_view', num: '2' },
+      { icon: 'check_circle', num: '3', active: true },
+      { icon: 'bar_chart', num: '4' },
+      { icon: 'call_split', num: '5' },
+      { icon: 'campaign', num: '6' },
+      { icon: 'chat', num: '7' },
+      { icon: 'folder', num: null },
+      { icon: 'emoji_objects', num: '12' },
+      { icon: 'play_circle', num: '13' },
+      { icon: 'settings', num: '14' },
+    ];
+
+    const surveyData = [
+      { label: 'I love it', pct: 40, count: 80 },
+      { label: 'I kinda like it', pct: 30, count: 60 },
+      { label: "It's okay", pct: 10, count: 20 },
+      { label: "I don't really like it that...", pct: 15, count: 30 },
+      { label: 'I hate it', pct: 5, count: 10 },
+    ];
+
+    const ReportScreen = ({ onBack }) => (
+      <Shell hideSidebar>
+        <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+          {/* Vertical icon sidebar */}
+          <div style={{ width: 56, background: C.bg.shell, borderRight: `1px solid ${C.border.light}`, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 8, gap: 4, overflowY: 'auto', flexShrink: 0 }}>
+            {sideNavItems.map((item, i) => (
+              <div key={i} style={{ width: 40, height: 40, borderRadius: R.s, background: item.active ? C.bg.accentLight : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', position: 'relative' }}>
+                <Icon name={item.icon} size={20} color={item.active ? C.content.accent : C.content.secondary} />
+                {item.num && <span style={{ position: 'absolute', top: 2, right: 2, ...T.xsB, color: item.active ? C.content.accent : C.content.secondary, fontSize: 9 }}>{item.num}</span>}
+              </div>
+            ))}
+          </div>
+
+          {/* Main report content */}
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            {/* Report top bar */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 24px', borderBottom: `1px solid ${C.border.light}` }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div style={{ width: 24, height: 24, borderRadius: R.pill, background: 'linear-gradient(135deg, #d4edda, #b8d4c8)' }} />
+                <span style={{ ...T.bodyB }}>Soap study very...</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div style={{ display: 'flex', gap: 4 }}>
+                  {['Create', 'Launch', 'Report'].map((s, i) => (
+                    <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 12px', ...T.smB, color: s === 'Report' ? C.content.accent : C.content.primary }}>
+                      <Icon name="check_circle" size={14} color={s === 'Report' ? C.brand.dig : C.content.accent} filled={s === 'Report'} />
+                      {s}
+                    </div>
+                  ))}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 12px', ...T.sm, color: C.content.secondary }}>
+                    Storyteller <span style={{ width: 18, height: 18, borderRadius: R.pill, background: C.bg.subtle, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', ...T.xsB, color: C.content.secondary }}>1</span>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, ...T.sm, color: C.content.secondary }}>
+                  View in: <Btn small>EN <Icon name="arrow_drop_down" size={14} /></Btn>
+                </div>
+              </div>
+            </div>
+
+            {/* Survey question content */}
+            <div style={{ flex: 1, overflowY: 'auto', display: 'flex', justifyContent: 'center', padding: '48px 32px' }}>
+              <div style={{ width: 640, background: '#fff', border: `1px solid ${C.border.light}`, borderRadius: R.m, padding: 32 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ width: 24, height: 24, borderRadius: R.pill, background: C.bg.accent, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name="check" size={14} color="#fff" />
+                    </div>
+                    <span style={{ ...T.bodyB }}>3</span>
+                    <span style={{ fontSize: 18, marginLeft: 4 }}>🍪</span>
+                    <span style={{ ...T.bodyB }}>How much do you like cake?</span>
+                  </div>
+                  <span style={{ ...T.sm, color: C.content.secondary }}>200 people answered this question</span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {surveyData.map((d, i) => (
+                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <span style={{ fontSize: 18, flexShrink: 0 }}>🍪</span>
+                      <span style={{ width: 170, ...T.sm, color: C.content.primary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.label}</span>
+                      <span style={{ width: 36, ...T.sm, color: C.content.secondary, textAlign: 'right' }}>{d.pct}%</span>
+                      <div style={{ flex: 1, height: 20, background: C.bg.subtle, borderRadius: R.xs, overflow: 'hidden' }}>
+                        <div style={{ width: `${d.pct * 2}%`, height: '100%', background: '#7DD3C0', borderRadius: R.xs, transition: 'width 0.5s ease' }} />
+                      </div>
+                      <span style={{ width: 32, ...T.sm, color: C.content.secondary, textAlign: 'right' }}>{d.count}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Nav arrows */}
+          <div style={{ position: 'absolute', right: 24, top: '50%', transform: 'translateY(-50%)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <button style={{ width: 36, height: 36, borderRadius: R.s, border: `1px solid ${C.border.light}`, background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="keyboard_arrow_up" size={20} color={C.content.secondary} />
+            </button>
+            <button style={{ width: 36, height: 36, borderRadius: R.s, border: `1px solid ${C.border.light}`, background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="keyboard_arrow_down" size={20} color={C.content.secondary} />
+            </button>
+          </div>
+        </div>
+      </Shell>
+    );
+
+    // ═══════════════════════════════════════════
+    // MAIN APP — Screen Router
+    // ═══════════════════════════════════════════
+
+    const App = () => {
+      const [screen, setScreen] = useState('home');
+      const [researchGoal, setResearchGoal] = useState('');
+      const [sessionKey, setSessionKey] = useState(0);
+
+      const enterSession = (goal) => {
+        setResearchGoal(typeof goal === 'string' ? goal : '');
+        setSessionKey((k) => k + 1);
+        setScreen('session');
+      };
+
+      const screenNav = {
+        home: (
+          <HomeScreen
+            onSubmit={(goal) => enterSession(goal)}
+            onOpenProject={() => setScreen('folder')}
+            onResearchAssistant={() => enterSession('')}
+          />
+        ),
+        session: (
+          <ResearchSessionScreen
+            key={sessionKey}
+            researchGoal={researchGoal}
+            onBack={() => {
+              setResearchGoal('');
+              setScreen('home');
+            }}
+            onGenerate={() => setScreen('generating')}
+          />
+        ),
+        generating: (
+          <GeneratingScreen onDone={() => setScreen('folder')} />
+        ),
+        folder: (
+          <ProjectFolderScreen
+            onBack={() => setScreen('home')}
+            onOpenReport={() => setScreen('report')}
+          />
+        ),
+        report: (
+          <ReportScreen onBack={() => setScreen('folder')} />
+        ),
+      };
+
+      return (
+        <div>
+          <div style={{ borderRadius: 12, overflow: 'hidden', boxShadow: '0 4px 24px rgba(0,0,0,0.15)' }}>
+            {screenNav[screen]}
+          </div>
+        </div>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>

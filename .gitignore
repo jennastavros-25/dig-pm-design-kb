@@ -1,0 +1,29 @@
+.DS_Store
+.claude/
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# MCP config with secrets (use mcp.json.example as template)
+.cursor/mcp.json
+
+# Environment files
+**/.env
+**/.env.local
+**/.envrc
+
+# Dependencies
+**/node_modules/
+
+# Build artifacts
+**/dist/
+**/build/
+
+# Python
+**/*.pyc
+**/__pycache__/
+**/.venv/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.cache/
